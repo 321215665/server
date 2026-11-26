@@ -394,6 +394,36 @@ class SessionTest extends \Test\TestCase {
 		$userSession->login('foo', 'app-password');
 	}
 
+	public function testLoginWithAppTokenFetchesTokenOnce(): void {
+		$session = $this->createMock(Memory::class);
+		$manager = $this->createMock(Manager::class);
+		$userSession = new Session($manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('foo');
+		$user->method('isEnabled')->willReturn(true);
+		$manager->method('get')
+			->with('foo')
+			->willReturn($user);
+
+		$token = new PublicKeyToken();
+		$token->setId(1);
+		$token->setLoginName('foo');
+		$token->setLastCheck(0);
+		$token->setUid('foo');
+		$this->tokenProvider->expects($this->once())
+			->method('getToken')
+			->with('app-password')
+			->willReturn($token);
+		$this->tokenProvider
+			->method('getPassword')
+			->with($token)
+			->willThrowException(new PasswordlessTokenException());
+
+		$this->assertTrue($userSession->login('foo', 'app-password'));
+		$this->assertSame($user, $userSession->getUser());
+	}
+
 	public function testLoginNonExisting(): void {
 		$session = $this->createMock(Memory::class);
 		$manager = $this->createMock(Manager::class);
@@ -426,7 +456,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -471,7 +501,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -497,7 +527,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -505,7 +535,7 @@ class SessionTest extends \Test\TestCase {
 			->with('I-AM-AN-APP-PASSWORD')
 			->willReturn($this->createMock(IToken::class));
 		$userSession->expects($this->once())
-			->method('login')
+			->method('loginWithCredentials')
 			->with('john', 'I-AM-AN-APP-PASSWORD')
 			->willReturn(true);
 
@@ -540,7 +570,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'isTwoFactorEnforced'])
+			->onlyMethods(['loginWithCredentials', 'isTwoFactorEnforced'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -1438,7 +1468,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -1446,7 +1476,7 @@ class SessionTest extends \Test\TestCase {
 			->with('I-AM-A-PASSWORD')
 			->willReturn($this->createMock(IToken::class));
 		$userSession->expects($this->once())
-			->method('login')
+			->method('loginWithCredentials')
 			->with('john', 'I-AM-A-PASSWORD')
 			->willReturn(false);
 
@@ -1485,7 +1515,7 @@ class SessionTest extends \Test\TestCase {
 		/** @var Session $userSession */
 		$userSession = $this->getMockBuilder(Session::class)
 			->setConstructorArgs([$manager, $session, $this->timeFactory, $this->tokenProvider, $this->config, $this->random, $this->lockdownManager, $this->logger, $this->dispatcher])
-			->onlyMethods(['login', 'supportsCookies', 'createSessionToken', 'getUser'])
+			->onlyMethods(['loginWithCredentials', 'supportsCookies', 'createSessionToken', 'getUser'])
 			->getMock();
 
 		$this->tokenProvider->expects($this->once())
@@ -1493,7 +1523,7 @@ class SessionTest extends \Test\TestCase {
 			->with('I-AM-A-PASSWORD')
 			->willThrowException(new InvalidTokenException());
 		$userSession->expects($this->once())
-			->method('login')
+			->method('loginWithCredentials')
 			->with('john@foo.bar', 'I-AM-A-PASSWORD')
 			->willReturn(false);
 		$manager
